@@ -1,0 +1,680 @@
+/* ═══════════════════════════════════════════════════════════════════
+   HANGMAN — Baby Blue × Pink Design System
+   ─────────────────────────────────────────────────────────────────
+   COLOUR TOKENS
+     bg-gradient : #e8f4fd → #fce4ec (baby blue → blush pink diagonal)
+     blue-light  : #bfdfff  ← pale sky
+     blue-mid    : #7ec8f0  ← baby blue
+     blue-deep   : #2d8bba  ← ocean (interactive primary)
+     pink-light  : #ffd6e7  ← blush
+     pink-mid    : #f48fb1  ← bubblegum
+     pink-deep   : #c2185b  ← berry (interactive accent)
+     text-dark   : #1a237e  ← navy  (7:1 on pale bg)
+     text-mid    : #374795  ← indigo (5:1)
+     text-soft   : #5c7fc0  ← periwinkle (4.5:1)
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ─── Root: diagonal baby-blue-to-pink gradient ─── */
+.root-pane {
+    -fx-background-color:
+        linear-gradient(135deg,
+            #d0eaff 0%,
+            #e8f4fd 20%,
+            #f9e8f4 55%,
+            #fce4ec 80%,
+            #ffd6e7 100%);
+}
+
+/* ─── Main pane — transparent so orbs show through ─── */
+.main-pane {
+    -fx-background-color: transparent;
+    -fx-padding: 28;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   FLOATING BLURRED ORBS  —  baby blue + pink
+   ═══════════════════════════════════════════════════════════ */
+.orb { -fx-background-radius: 500; }
+
+/* ── Pink orbs ── */
+.orb-pink-l {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
+        #fce4ec 0%, #f48fb1 40%, rgba(244,143,177,0) 100%);
+    -fx-effect: dropshadow(gaussian, rgba(244,143,177,0.55), 100, 0.30, 0, 0);
+    -fx-opacity: 0.65;
+}
+.orb-pink-m {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
+        #ffd6e7 0%, #f48fb1 45%, rgba(244,143,177,0) 100%);
+    -fx-effect: dropshadow(gaussian, rgba(244,143,177,0.50), 80, 0.28, 0, 0);
+    -fx-opacity: 0.60;
+}
+.orb-pink-s {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
+        #fce4ec 0%, #f06292 45%, rgba(240,98,146,0) 100%);
+    -fx-effect: dropshadow(gaussian, rgba(240,98,146,0.50), 65, 0.28, 0, 0);
+    -fx-opacity: 0.55;
+}
+.orb-pink-xs {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
+        #fff0f5 0%, #ffd6e7 50%, rgba(255,214,231,0) 100%);
+    -fx-effect: dropshadow(gaussian, rgba(255,182,210,0.60), 50, 0.30, 0, 0);
+    -fx-opacity: 0.72;
+}
+
+/* ── Baby-blue orbs ── */
+.orb-blue-l {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
+        #d0eaff 0%, #7ec8f0 40%, rgba(126,200,240,0) 100%);
+    -fx-effect: dropshadow(gaussian, rgba(126,200,240,0.55), 100, 0.30, 0, 0);
+    -fx-opacity: 0.65;
+}
+.orb-blue-m {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
+        #bfdfff 0%, #7ec8f0 45%, rgba(126,200,240,0) 100%);
+    -fx-effect: dropshadow(gaussian, rgba(126,200,240,0.50), 82, 0.28, 0, 0);
+    -fx-opacity: 0.60;
+}
+.orb-blue-s {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
+        #d0eaff 0%, #5bb5e0 45%, rgba(91,181,224,0) 100%);
+    -fx-effect: dropshadow(gaussian, rgba(91,181,224,0.50), 68, 0.28, 0, 0);
+    -fx-opacity: 0.55;
+}
+.orb-blue-xs {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
+        #e8f4fd 0%, #bfdfff 50%, rgba(191,223,255,0) 100%);
+    -fx-effect: dropshadow(gaussian, rgba(191,223,255,0.60), 50, 0.30, 0, 0);
+    -fx-opacity: 0.72;
+}
+
+/* ── Lavender bridge orb (blue–pink transition) ── */
+.orb-lavender {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
+        #e8d5f5 0%, #c5a3e0 45%, rgba(197,163,224,0) 100%);
+    -fx-effect: dropshadow(gaussian, rgba(197,163,224,0.50), 72, 0.30, 0, 0);
+    -fx-opacity: 0.50;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SOUND TOGGLE BUTTON
+   ═══════════════════════════════════════════════════════════ */
+.sound-btn {
+    -fx-cursor: hand;
+    -fx-font-size: 20px;
+    -fx-background-radius: 50px;
+    -fx-border-radius: 50px;
+    -fx-pref-width: 48px;
+    -fx-pref-height: 48px;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-border-width: 1.5px;
+}
+.sound-on {
+    -fx-background-color: rgba(255,255,255,0.55);
+    -fx-border-color: rgba(126,200,240,0.55);
+    -fx-effect: dropshadow(three-pass-box, rgba(126,200,240,0.30), 10, 0, 0, 2);
+}
+.sound-off {
+    -fx-background-color: rgba(255,255,255,0.45);
+    -fx-border-color: rgba(244,143,177,0.45);
+    -fx-effect: dropshadow(three-pass-box, rgba(244,143,177,0.20), 8, 0, 0, 2);
+    -fx-opacity: 0.75;
+}
+/* Partial: one of BGM/SFX is off */
+.sound-partial {
+    -fx-background-color: rgba(255,255,255,0.50);
+    -fx-border-color: rgba(200,160,220,0.55);
+    -fx-effect: dropshadow(three-pass-box, rgba(200,160,220,0.25), 10, 0, 0, 2);
+}
+.sound-btn:hover {
+    -fx-background-color: rgba(255,255,255,0.80);
+    -fx-effect: dropshadow(three-pass-box, rgba(100,180,230,0.35), 14, 0, 0, 3);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SOUND SETTINGS PANEL
+   A frosted-glass card that drops below the toggle button.
+   ═══════════════════════════════════════════════════════════ */
+
+/* Card background */
+.sound-panel {
+    -fx-background-color: rgba(255, 255, 255, 0.88);
+    -fx-background-radius: 18px;
+    -fx-border-color: rgba(180, 200, 240, 0.55);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 18px;
+    -fx-padding: 16 20 16 20;
+    -fx-effect: dropshadow(three-pass-box, rgba(80, 100, 200, 0.22), 20, 0, 0, 6);
+    -fx-min-width: 186px;
+}
+
+/* Row icon (emoji) */
+.sound-panel-icon {
+    -fx-font-size: 18px;
+}
+
+/* Row label ("Music" / "Effects") */
+.sound-panel-label {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #2c3e7a;
+}
+
+/* Pill toggle base */
+.sound-toggle-pill {
+    -fx-cursor: hand;
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 12px;
+    -fx-font-weight: 800;
+    -fx-background-radius: 16px;
+    -fx-border-radius: 16px;
+    -fx-border-width: 1.5px;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+/* Pill — ON state (blue-to-lavender gradient) */
+.sound-pill-on {
+    -fx-background-color: linear-gradient(to right, #7ec8f0, #c084dc);
+    -fx-text-fill: white;
+    -fx-border-color: transparent;
+    -fx-effect: dropshadow(three-pass-box, rgba(126,200,240,0.40), 10, 0, 0, 2);
+}
+.sound-pill-on:hover {
+    -fx-background-color: linear-gradient(to right, #5bb5e0, #a96dc8);
+}
+.sound-pill-on:pressed {
+    -fx-background-color: linear-gradient(to right, #4aa8d8, #9058b8);
+}
+
+/* Pill — OFF state (muted grey) */
+.sound-pill-off {
+    -fx-background-color: rgba(200, 205, 220, 0.40);
+    -fx-text-fill: #8898b8;
+    -fx-border-color: rgba(160, 170, 200, 0.45);
+    -fx-effect: none;
+}
+.sound-pill-off:hover {
+    -fx-background-color: rgba(210, 215, 230, 0.65);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MENU SCREEN  ── title / labels / pills / start button
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Title ── */
+.menu-title {
+    -fx-font-family: 'Segoe UI', 'Inter', 'Helvetica Neue', sans-serif;
+    -fx-font-size: 58px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #1a237e;
+    -fx-effect: dropshadow(three-pass-box, rgba(244,143,177,0.30), 16, 0, 0, 3);
+}
+
+/* ── Subtitle ── */
+.menu-subtitle {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 16px;
+    -fx-font-weight: 500;
+    -fx-text-fill: #374795;
+}
+
+/* ── Section header ── */
+.menu-section-label {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #5c7fc0;
+}
+
+/* ── Description label ── */
+.diff-desc {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 15px;
+    -fx-font-weight: 500;
+    -fx-text-fill: #374795;
+    -fx-background-color: rgba(255,255,255,0.45);
+    -fx-background-radius: 16px;
+    -fx-padding: 14 24;
+    -fx-border-color: rgba(255,255,255,0.65);
+    -fx-border-width: 1px;
+    -fx-border-radius: 16px;
+    -fx-effect: dropshadow(three-pass-box, rgba(100,150,230,0.10), 10, 0, 0, 3);
+}
+
+/* ── Footer tip ── */
+.menu-footer {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 12px;
+    -fx-text-fill: #5c7fc0;
+    -fx-opacity: 0.80;
+}
+
+/* ══ Difficulty Pill Buttons ══ */
+.diff-pill {
+    -fx-cursor: hand;
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 15px;
+    -fx-font-weight: 700;
+    -fx-background-radius: 30px;
+    -fx-border-radius: 30px;
+    -fx-border-width: 2px;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    /* Default: unselected / ghost pill */
+    -fx-background-color: rgba(255,255,255,0.45);
+    -fx-border-color: rgba(150,190,230,0.45);
+    -fx-text-fill: #374795;
+    -fx-effect: dropshadow(three-pass-box, rgba(100,160,220,0.12), 8, 0, 0, 2);
+}
+.diff-pill:hover {
+    -fx-background-color: rgba(255,255,255,0.72);
+    -fx-effect: dropshadow(three-pass-box, rgba(100,160,220,0.22), 12, 0, 0, 3);
+}
+
+/* EASY selected  — baby blue glow */
+.pill-selected-easy {
+    -fx-background-color: linear-gradient(to bottom right, #bfdfff, #7ec8f0);
+    -fx-border-color: #5bb5e0;
+    -fx-text-fill: #1a237e;
+    -fx-effect: dropshadow(three-pass-box, rgba(91,181,224,0.45), 18, 0, 0, 5);
+}
+.pill-selected-easy:hover {
+    -fx-background-color: linear-gradient(to bottom right, #d0eaff, #a0d8f2);
+    -fx-effect: dropshadow(three-pass-box, rgba(91,181,224,0.55), 22, 0, 0, 6);
+}
+
+/* MEDIUM selected — lavender–pink glow */
+.pill-selected-medium {
+    -fx-background-color: linear-gradient(to bottom right, #e8d5f5, #d4aee8);
+    -fx-border-color: #c084dc;
+    -fx-text-fill: #1a237e;
+    -fx-effect: dropshadow(three-pass-box, rgba(192,132,220,0.45), 18, 0, 0, 5);
+}
+.pill-selected-medium:hover {
+    -fx-background-color: linear-gradient(to bottom right, #f0e0fa, #dfc0f0);
+    -fx-effect: dropshadow(three-pass-box, rgba(192,132,220,0.55), 22, 0, 0, 6);
+}
+
+/* HARD selected — bubblegum pink glow */
+.pill-selected-hard {
+    -fx-background-color: linear-gradient(to bottom right, #ffd6e7, #f48fb1);
+    -fx-border-color: #e879a0;
+    -fx-text-fill: #880e4f;
+    -fx-effect: dropshadow(three-pass-box, rgba(232,121,160,0.45), 18, 0, 0, 5);
+}
+.pill-selected-hard:hover {
+    -fx-background-color: linear-gradient(to bottom right, #ffe0ed, #f9a8c9);
+    -fx-effect: dropshadow(three-pass-box, rgba(232,121,160,0.55), 22, 0, 0, 6);
+}
+
+/* ── Start Game button — pink-to-blue diagonal gradient ── */
+.start-btn {
+    -fx-cursor: hand;
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 20px;
+    -fx-font-weight: 900;
+    -fx-background-color: linear-gradient(to right, #e879a0, #c084dc, #7ec8f0);
+    -fx-text-fill: white;
+    -fx-background-radius: 35px;
+    -fx-border-radius: 35px;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-effect: dropshadow(three-pass-box, rgba(200,100,180,0.45), 24, 0, 0, 6);
+}
+.start-btn:hover {
+    -fx-background-color: linear-gradient(to right, #d4688f, #a96dc8, #5bb5e0);
+    -fx-effect: dropshadow(three-pass-box, rgba(200,100,180,0.60), 30, 0, 0, 8);
+}
+.start-btn:pressed {
+    -fx-background-color: linear-gradient(to right, #c0587f, #9058b8, #4aa8d8);
+    -fx-effect: dropshadow(three-pass-box, rgba(150,80,140,0.40), 12, 0, 0, 3);
+}
+
+/* ── Game screen title (smaller than menu title) ── */
+.game-title-label {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-weight: 900;
+    -fx-font-size: 26px;
+    -fx-text-fill: #1a237e;
+    -fx-effect: dropshadow(three-pass-box, rgba(244,143,177,0.22), 8, 0, 0, 1);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   GAME-OVER OVERLAY
+   ═══════════════════════════════════════════════════════════ */
+
+/* Scrim: semi-transparent backdrop that dims the game screen */
+.overlay-scrim {
+    -fx-background-color: rgba(10, 20, 60, 0.52);
+}
+
+/* Frosted glass card */
+.overlay-card {
+    -fx-background-color: rgba(255, 255, 255, 0.90);
+    -fx-background-radius: 28px;
+    -fx-border-color: rgba(255, 255, 255, 0.75);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 28px;
+    -fx-padding: 36 44 36 44;
+    -fx-effect: dropshadow(three-pass-box, rgba(100, 120, 200, 0.28), 40, 0, 0, 12);
+}
+
+/* Big emoji */
+.overlay-icon {
+    -fx-font-size: 56px;
+    -fx-alignment: center;
+}
+
+/* Win headline — baby-blue tone */
+.overlay-title {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 36px;
+    -fx-font-weight: 900;
+    -fx-alignment: center;
+}
+.overlay-title-win  { -fx-text-fill: #1565c0; }
+.overlay-title-lose { -fx-text-fill: #ad1457; }
+
+/* Sub-message */
+.overlay-message {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 16px;
+    -fx-font-weight: 500;
+    -fx-text-fill: #374795;
+    -fx-alignment: center;
+}
+
+/* Word-reveal row (loss only) */
+.overlay-word-prefix {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 15px;
+    -fx-text-fill: #5c7fc0;
+}
+.overlay-word-value {
+    -fx-font-family: 'JetBrains Mono', 'Consolas', monospace;
+    -fx-font-size: 18px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #ad1457;
+    -fx-effect: dropshadow(three-pass-box, rgba(173,20,87,0.18), 6, 0, 0, 0);
+}
+
+/* Play Again — primary (pink-to-blue gradient) */
+.overlay-play-btn {
+    -fx-cursor: hand;
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 15px;
+    -fx-font-weight: 800;
+    -fx-background-color: linear-gradient(to right, #e879a0, #c084dc, #7ec8f0);
+    -fx-text-fill: white;
+    -fx-background-radius: 28px;
+    -fx-border-radius: 28px;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-effect: dropshadow(three-pass-box, rgba(200,100,180,0.40), 18, 0, 0, 5);
+}
+.overlay-play-btn:hover   { -fx-background-color: linear-gradient(to right, #d4688f, #a96dc8, #5bb5e0); }
+.overlay-play-btn:pressed { -fx-background-color: linear-gradient(to right, #c0587f, #9058b8, #4aa8d8); }
+
+/* Menu — ghost button */
+.overlay-menu-btn {
+    -fx-cursor: hand;
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-background-color: rgba(255,255,255,0.0);
+    -fx-text-fill: #374795;
+    -fx-background-radius: 28px;
+    -fx-border-color: rgba(126,200,240,0.60);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 28px;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.overlay-menu-btn:hover  { -fx-background-color: rgba(191,223,255,0.40); -fx-border-color: #5bb5e0; }
+.overlay-menu-btn:pressed{ -fx-background-color: rgba(191,223,255,0.65); }
+
+/* ═══════════════════════════════════════════════════════════
+   GAME SCREEN
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Header ── */
+.title-label {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-weight: 900;
+    -fx-font-size: 34px;
+    -fx-text-fill: #1a237e;
+    -fx-effect: dropshadow(three-pass-box, rgba(244,143,177,0.25), 10, 0, 0, 1);
+}
+.subheader-label {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 13px;
+    -fx-text-fill: #374795;
+}
+
+/* ── Difficulty Badge ── */
+.difficulty-badge {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 5 14;
+    -fx-background-radius: 20px;
+    -fx-border-radius: 20px;
+    -fx-border-width: 1.5px;
+}
+.badge-easy   { -fx-background-color: rgba(191,223,255,0.70); -fx-border-color: #5bb5e0; -fx-text-fill: #1a237e; }
+.badge-medium { -fx-background-color: rgba(232,213,245,0.70); -fx-border-color: #c084dc; -fx-text-fill: #1a237e; }
+.badge-hard   { -fx-background-color: rgba(255,214,231,0.70); -fx-border-color: #e879a0; -fx-text-fill: #880e4f; }
+
+/* ── Mistakes ── */
+.mistakes-box   { -fx-alignment: center-right; -fx-padding: 0 10 0 0; }
+.mistakes-label { -fx-font-family: 'Segoe UI', 'Inter', sans-serif; -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #374795; }
+.mistakes-count { -fx-font-family: 'JetBrains Mono', 'Consolas', monospace; -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #c2185b; -fx-effect: dropshadow(three-pass-box, rgba(194,24,91,0.25), 8, 0, 0, 0); }
+
+/* ── Result Banner ── */
+.result-banner {
+    -fx-alignment: center;
+    -fx-padding: 10 24;
+    -fx-background-radius: 14px;
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-weight: bold;
+    -fx-font-size: 20px;
+    -fx-pref-height: 50px;
+    -fx-max-height: 50px;
+    -fx-text-fill: transparent;
+    -fx-background-color: transparent;
+}
+.result-win {
+    -fx-background-color: rgba(191,223,255,0.50);
+    -fx-border-color: #7ec8f0;
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 14px;
+    -fx-text-fill: #1a237e;
+    -fx-effect: dropshadow(three-pass-box, rgba(126,200,240,0.25), 14, 0, 0, 0);
+}
+.result-lose {
+    -fx-background-color: rgba(255,214,231,0.50);
+    -fx-border-color: #f48fb1;
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 14px;
+    -fx-text-fill: #880e4f;
+    -fx-effect: dropshadow(three-pass-box, rgba(244,143,177,0.25), 14, 0, 0, 0);
+}
+
+/* ── Hangman Card — frosted glass ── */
+.image-wrapper {
+    -fx-background-color: rgba(255,255,255,0.45);
+    -fx-background-radius: 24px;
+    -fx-border-color: rgba(255,214,231,0.50);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 24px;
+    -fx-padding: 16;
+    -fx-alignment: center;
+    -fx-effect: dropshadow(three-pass-box, rgba(200,160,210,0.18), 28, 0, 0, 8);
+}
+
+/* ── Hint Card ── */
+.hint-label {
+    -fx-background-color: rgba(255,240,248,0.60);
+    -fx-border-color: rgba(244,143,177,0.38);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 12px;
+    -fx-background-radius: 12px;
+    -fx-padding: 8 20;
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 13px;
+    -fx-text-fill: #374795;
+    -fx-font-weight: bold;
+    -fx-max-width: 600px;
+    -fx-alignment: center;
+    -fx-effect: dropshadow(three-pass-box, rgba(244,143,177,0.10), 10, 0, 0, 2);
+}
+
+/* ── Word Slots ── */
+.word-container { -fx-alignment: center; -fx-spacing: 12; -fx-padding: 10 0; }
+.letter-slot    { -fx-alignment: center; -fx-spacing: 4; }
+.letter-char {
+    -fx-font-family: 'JetBrains Mono', 'Consolas', monospace;
+    -fx-font-weight: bold;
+    -fx-font-size: 30px;
+    -fx-text-fill: #1a237e;
+    -fx-pref-width: 40px;
+    -fx-alignment: center;
+    -fx-effect: dropshadow(three-pass-box, rgba(26,35,126,0.12), 4, 0, 0, 0);
+}
+.letter-underline {
+    -fx-min-width: 32px; -fx-pref-width: 32px; -fx-max-width: 32px;
+    -fx-min-height: 4px; -fx-pref-height: 4px; -fx-max-height: 4px;
+    -fx-background-radius: 2px;
+    -fx-background-color: rgba(126,200,240,0.50);
+}
+
+/* ── Keyboard ── */
+.keyboard-grid { -fx-hgap: 8; -fx-vgap: 8; -fx-alignment: center; }
+
+.key-btn {
+    -fx-background-color: rgba(255,255,255,0.60);
+    -fx-border-color: rgba(200,170,220,0.38);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+    -fx-text-fill: #1a237e;
+    -fx-font-family: 'JetBrains Mono', 'Consolas', monospace;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(three-pass-box, rgba(160,130,200,0.10), 6, 0, 0, 2);
+}
+.key-btn:hover {
+    -fx-background-color: rgba(232,213,245,0.85);
+    -fx-border-color: #c084dc;
+    -fx-text-fill: #1a237e;
+    -fx-effect: dropshadow(three-pass-box, rgba(192,132,220,0.30), 12, 0, 0, 0);
+}
+.key-btn:pressed  { -fx-background-color: rgba(208,180,235,0.95); -fx-border-color: #a06cc8; }
+.key-btn:disabled { -fx-opacity: 0.40; }
+
+.key-btn.used-correct {
+    -fx-background-color: linear-gradient(to bottom, #4cde80, #27ae60);
+    -fx-border-color: rgba(39, 174, 96, 0.75);
+    -fx-text-fill: white;
+    -fx-opacity: 1.0;
+    -fx-effect: dropshadow(three-pass-box, rgba(39, 174, 96, 0.55), 10, 0, 0, 2);
+}
+.key-btn.used-wrong {
+    -fx-background-color: linear-gradient(to bottom, #ff6b6b, #c0392b);
+    -fx-border-color: rgba(192, 57, 43, 0.70);
+    -fx-text-fill: white;
+    -fx-opacity: 0.85;
+    -fx-effect: dropshadow(three-pass-box, rgba(192, 57, 43, 0.40), 8, 0, 0, 2);
+}
+
+/* ── Game Action Buttons ── */
+.new-game-btn {
+    -fx-background-color: linear-gradient(to right, #5bb5e0, #7ec8f0, #a0d8f2);
+    -fx-text-fill: white;
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-padding: 11 34;
+    -fx-background-radius: 25px;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(three-pass-box, rgba(91,181,224,0.40), 18, 0, 0, 5);
+}
+.new-game-btn:hover   { -fx-background-color: linear-gradient(to right, #4aa8d8, #6cbce8, #8fd0ee); -fx-effect: dropshadow(three-pass-box, rgba(91,181,224,0.55), 24, 0, 0, 7); }
+.new-game-btn:pressed { -fx-background-color: linear-gradient(to right, #3a9ac8, #5ab0e0, #7dc8ea); }
+
+.back-btn {
+    -fx-background-color: rgba(255,255,255,0.55);
+    -fx-text-fill: #374795;
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-padding: 11 28;
+    -fx-background-radius: 25px;
+    -fx-border-color: rgba(200,170,220,0.45);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 25px;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(three-pass-box, rgba(160,130,200,0.12), 10, 0, 0, 3);
+}
+.back-btn:hover  { -fx-background-color: rgba(232,213,245,0.80); -fx-border-color: #c084dc; }
+.back-btn:pressed{ -fx-background-color: rgba(208,180,235,0.92); }
+
+/* ═══════════════════════════════════════════════════════════
+   HARD MODE TIMER
+   ═══════════════════════════════════════════════════════════ */
+
+/* Small "⏱ TIME" caption above the countdown */
+.timer-caption {
+    -fx-font-family: 'Segoe UI', 'Inter', sans-serif;
+    -fx-font-size: 10px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #ad1457;
+    -fx-alignment: center;
+}
+
+/* Main countdown — bold, monospaced, hot-pink pill */
+.timer-label {
+    -fx-font-family: 'JetBrains Mono', 'Consolas', monospace;
+    -fx-font-size: 22px;
+    -fx-font-weight: 900;
+    -fx-text-fill: #880e4f;
+    -fx-background-color: rgba(255, 214, 231, 0.75);
+    -fx-background-radius: 14px;
+    -fx-border-color: rgba(232, 121, 160, 0.60);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 14px;
+    -fx-padding: 4 14;
+    -fx-effect: dropshadow(three-pass-box, rgba(232,121,160,0.30), 10, 0, 0, 2);
+}
+
+/* Warning state — red, pulsing glow when <= 30 seconds */
+.timer-label-warning {
+    -fx-text-fill: #b71c1c;
+    -fx-background-color: rgba(255, 180, 180, 0.82);
+    -fx-border-color: rgba(211, 47, 47, 0.70);
+    -fx-effect: dropshadow(three-pass-box, rgba(211, 47, 47, 0.55), 16, 0, 0, 0);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   FLYING LETTER ANIMATION
+   ═══════════════════════════════════════════════════════════ */
+
+/* Floating letter that travels from keyboard to word slot */
+.fly-letter {
+    -fx-font-family: 'JetBrains Mono', 'Consolas', monospace;
+    -fx-font-size: 24px;
+    -fx-font-weight: 900;
+    -fx-text-fill: white;
+    -fx-background-color: linear-gradient(to bottom, #4cde80, #27ae60);
+    -fx-background-radius: 12px;
+    -fx-border-color: rgba(39, 174, 96, 0.85);
+    -fx-border-width: 2px;
+    -fx-border-radius: 12px;
+    -fx-padding: 3 10;
+    -fx-effect: dropshadow(three-pass-box, rgba(39, 174, 96, 0.75), 22, 0, 0, 5);
+}
+

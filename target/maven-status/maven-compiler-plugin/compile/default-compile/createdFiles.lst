@@ -1,0 +1,10 @@
+fr\quentincillierre\hangman\model\WordRepository$HangmanWord.class
+fr\quentincillierre\hangman\application\MainApp.class
+fr\quentincillierre\hangman\controller\ConfettiEffect$1.class
+fr\quentincillierre\hangman\controller\GameController.class
+module-info.class
+fr\quentincillierre\hangman\controller\ConfettiEffect$Confetto.class
+fr\quentincillierre\hangman\application\SoundManager.class
+fr\quentincillierre\hangman\model\HangmanModel.class
+fr\quentincillierre\hangman\model\WordRepository.class
+fr\quentincillierre\hangman\controller\ConfettiEffect.class

@@ -1,0 +1,919 @@
+﻿================================================================================
+   HANGMAN GAME - CODE REVIEW DOCUMENT (For Defense)
+   Project: hangman-simplest  |  Language: Java + JavaFX
+   Excluded: SoundManager.java (audio) | ConfettiEffect.java (visual fx)
+================================================================================
+
+================================================================================
+ ARCHITECTURE OVERVIEW
+================================================================================
+
+  The project follows the MVC (Model-View-Controller) pattern:
+
+  MODEL       -- Holds pure game logic, no UI dependencies
+    Difficulty.java      Enum for the 3 difficulty levels
+    HangmanModel.java    Core game state (word, guesses, win/lose logic)
+    WordRepository.java  Loads words from a text file, grouped by difficulty
+
+  VIEW        -- Defined in FXML files (no logic, layout only)
+    menu-view.fxml       The main menu screen layout
+    game-view.fxml       The in-game screen (Canvas, keyboard, overlay)
+
+  CONTROLLER  -- Bridges Model and View
+    MainApp.java         JavaFX entry point; loads the first scene
+    MenuController.java  Handles difficulty selection and game launch
+    GameController.java  All gameplay logic (guesses, timer, UI refresh)
+    HangmanRenderer.java Draws the gallows and figure onto a Canvas
+
+
+================================================================================
+ FILE 1 OF 7 -- model/Difficulty.java
+ PURPOSE: Defines the three selectable difficulty levels as a Java enum.
+          Used everywhere difficulty-specific behaviour is needed.
+================================================================================
+
+package fr.quentincillierre.hangman.model;
+
+// An enum is a special class whose instances are fixed named constants.
+// Using enum instead of int/String makes the code type-safe and self-documenting.
+public enum Difficulty {
+    EASY,    // Everyday high-school vocabulary; full hint always shown
+    MEDIUM,  // College-level vocabulary; moderately harder words
+    HARD     // Graduate/literary English; countdown timer active
+}
+
+
+================================================================================
+ FILE 2 OF 7 -- model/HangmanModel.java
+ PURPOSE: The core game state. Stores the secret word, tracks guessed letters,
+          counts wrong guesses, and determines win/lose -- with NO JavaFX code.
+          Keeping logic here (not in the controller) is the MVC principle.
+================================================================================
+
+package fr.quentincillierre.hangman.model;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+public class HangmanModel {
+
+    private final String wordToGuess;       // The secret word (always stored in UPPERCASE)
+    private final String hint;              // The clue text displayed to the player
+    private final int maxWrongs;            // Maximum wrong guesses allowed (10)
+    private int currentWrongs;             // How many wrong guesses have been made so far
+    private Set<Character> guessedLetter;  // All letters tried (correct and wrong combined)
+
+    // Constructor: creates a new game with the given word and hint
+    public HangmanModel(String wordToGuess, String hint) {
+        this.wordToGuess   = wordToGuess.toUpperCase(); // Normalise to uppercase for comparison
+        this.hint          = hint;
+        this.maxWrongs     = 10;                        // 10 wrong guesses = gallows complete
+        this.currentWrongs = 0;
+        // LinkedHashSet: O(1) lookup, preserves insertion order for display
+        this.guessedLetter = new LinkedHashSet<>();
+    }
+
+    // Getters -- expose state to the controller (read-only)
+    public Set<Character> getGuessedLetter() { return guessedLetter; }
+    public int getCurrentWrongs()            { return currentWrongs; }
+    public String getWordToGuess()           { return this.wordToGuess; }
+    public String getHint()                  { return this.hint; }
+
+    // tryLetter: called when the player guesses a letter.
+    // If letter is NOT in the word, wrong counter increases (advancing the gallows).
+    // The letter is always added to guessedLetter so its button becomes disabled.
+    public void tryLetter(Character letter) {
+        letter = Character.toUpperCase(letter);       // Normalise input case
+        if (this.guessedLetter.contains(letter))      // Already guessed -- ignore
+            return;
+        if (!wordToGuess.contains(letter.toString())) // Not in word -- count as wrong
+            currentWrongs++;
+        guessedLetter.add(letter);                    // Record the guess either way
+    }
+
+    // getHiddenWord: returns the word with unguessed letters as underscores.
+    // Example: "JAVA" after guessing A -> "_A_A"
+    public String getHiddenWord() {
+        StringBuilder hiddenWord = new StringBuilder();
+        for (int i = 0; i < wordToGuess.length(); i++) {
+            Character letter = wordToGuess.charAt(i);
+            if (guessedLetter.contains(letter))
+                hiddenWord.append(letter); // Correctly guessed -- show it
+            else
+                hiddenWord.append('_');    // Not guessed yet -- hide it
+        }
+        return hiddenWord.toString().trim();
+    }
+
+    // isWin: returns true when every letter in the word has been guessed
+    public boolean isWin() {
+        for (Character letter : this.wordToGuess.toCharArray())
+            if (!this.guessedLetter.contains(letter))
+                return false; // At least one letter still hidden
+        return true;
+    }
+
+    // isLose: returns true when the player has used all 10 allowed wrong guesses
+    public boolean isLose() {
+        return currentWrongs >= maxWrongs;
+    }
+}
+
+
+================================================================================
+ FILE 3 OF 7 -- model/WordRepository.java
+ PURPOSE: Reads words from words_with_hints.txt (classpath resource) and
+          organises them into difficulty tiers. Uses lazy singleton initialisation
+          with double-checked locking so the file is read only once, safely.
+================================================================================
+
+package fr.quentincillierre.hangman.model;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.*;
+
+// Word file format:  WORD;DIFFICULTY;Hint text
+// Lines beginning with '#' are comments (skipped).
+public class WordRepository {
+
+    // HangmanWord: a simple data-holder pairing one word with its hint
+    public static class HangmanWord {
+        private final String word;
+        private final String hint;
+        public HangmanWord(String word, String hint) {
+            this.word = word.trim().toUpperCase(); // Always uppercase
+            this.hint = hint.trim();
+        }
+        public String getWord() { return word; }
+        public String getHint() { return hint; }
+    }
+
+    // FALLBACKS: safe defaults used if the word file cannot be loaded
+    private static final Map<Difficulty, HangmanWord> FALLBACKS = new EnumMap<>(Difficulty.class);
+    static {
+        FALLBACKS.put(Difficulty.EASY,   new HangmanWord("SUNSET",    "The time when the sun goes below the horizon"));
+        FALLBACKS.put(Difficulty.MEDIUM, new HangmanWord("CATALYST",  "A substance that triggers a rapid change"));
+        FALLBACKS.put(Difficulty.HARD,   new HangmanWord("EPHEMERAL", "Lasting for a very short time; transient"));
+    }
+
+    // pool: the loaded word lists keyed by difficulty.
+    // 'volatile' guarantees that the written value is immediately visible to all threads.
+    private static volatile Map<Difficulty, List<HangmanWord>> pool = null;
+    private static final Object LOCK = new Object();
+    private static final Random rng  = new Random();
+
+    // getRandomWord: picks a random word for the requested difficulty tier
+    public HangmanWord getRandomWord(Difficulty difficulty) {
+        Map<Difficulty, List<HangmanWord>> wordPool = getPool();
+        List<HangmanWord> tier = wordPool.get(difficulty);
+        if (tier == null || tier.isEmpty())
+            return FALLBACKS.get(difficulty); // File missing or empty -- use fallback
+        return tier.get(rng.nextInt(tier.size()));
+    }
+
+    // Legacy overload -- defaults to EASY (used when no difficulty is specified)
+    public HangmanWord getRandomWord() { return getRandomWord(Difficulty.EASY); }
+
+    // getPool: lazy singleton with double-checked locking.
+    // First check (outside lock) avoids acquiring the lock on every call.
+    // Second check (inside lock) guards against two threads both passing the first check.
+    private static Map<Difficulty, List<HangmanWord>> getPool() {
+        if (pool != null) return pool;        // Fast path -- no synchronisation needed
+        synchronized (LOCK) {
+            if (pool != null) return pool;    // Re-check: another thread may have loaded it
+            pool = loadPool();
+        }
+        return pool;
+    }
+
+    // loadPool: reads and parses the word file line by line
+    private static Map<Difficulty, List<HangmanWord>> loadPool() {
+        Map<Difficulty, List<HangmanWord>> result = new EnumMap<>(Difficulty.class);
+        for (Difficulty d : Difficulty.values()) result.put(d, new ArrayList<>());
+
+        // getResourceAsStream loads from the classpath (works inside a JAR too)
+        InputStream is = WordRepository.class.getResourceAsStream("/words_with_hints.txt");
+        if (is == null) return result; // File not found -- return empty pool
+
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("#")) continue; // Skip comments/blanks
+
+                // Split into exactly 3 parts: WORD | DIFFICULTY | hint text
+                String[] parts = line.split(";", 3);
+                if (parts.length < 3) continue;
+
+                String word    = parts[0].trim();
+                String tierStr = parts[1].trim().toUpperCase();
+                String hint    = parts[2].trim();
+                if (word.isEmpty() || hint.isEmpty()) continue;
+
+                try {
+                    Difficulty tier = Difficulty.valueOf(tierStr); // String -> enum
+                    result.get(tier).add(new HangmanWord(word, hint));
+                } catch (IllegalArgumentException e) {
+                    continue; // Unknown difficulty tag -- skip this line
+                }
+            }
+        } catch (Exception e) { /* Pool stays partially empty; callers use FALLBACKS */ }
+        return result;
+    }
+}
+
+
+================================================================================
+ FILE 4 OF 7 -- application/MainApp.java
+ PURPOSE: The JavaFX entry point. Extends Application (required for JavaFX apps).
+          The start() method is called by the JavaFX runtime after launch().
+          Loads the first FXML scene (menu) and displays the window.
+================================================================================
+
+package fr.quentincillierre.hangman.application;
+
+import javafx.application.Application;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+
+// Application is the JavaFX base class -- every JavaFX program must extend it
+public class MainApp extends Application {
+
+    @Override
+    // start() is automatically called by JavaFX after the runtime initialises
+    public void start(Stage primaryStage) throws Exception {
+
+        // FXMLLoader reads the XML layout file and creates all declared UI nodes.
+        // getResource() finds the file relative to this class's package folder.
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("menu-view.fxml"));
+        Parent root = loader.load(); // Parses XML and instantiates nodes + controller
+
+        // Scene wraps the root node and defines the window content (800x800 fixed)
+        Scene scene = new Scene(root, 800, 800);
+
+        primaryStage.setTitle("Hangman Game");
+        primaryStage.setScene(scene);
+        primaryStage.setResizable(false); // Fixed window size -- no resizing
+
+        // Lambda: when the user clicks the window X button, stop background music
+        primaryStage.setOnCloseRequest(event -> SoundManager.stopBackgroundMusic());
+
+        primaryStage.show(); // Make the window visible to the user
+    }
+
+    // main() is only needed for non-module environments (e.g. running from an IDE)
+    public static void main(String[] args) {
+        launch(args); // Hands control to JavaFX runtime, which then calls start()
+    }
+}
+
+
+================================================================================
+ FILE 5 OF 7 -- controller/MenuController.java
+ PURPOSE: Controls the main menu. Lets the player pick EASY/MEDIUM/HARD,
+          then loads the game scene and passes the difficulty to GameController
+          BEFORE the scene becomes visible (so the game starts immediately).
+================================================================================
+
+package fr.quentincillierre.hangman.controller;
+
+import fr.quentincillierre.hangman.model.Difficulty;
+import javafx.animation.FadeTransition;
+import javafx.animation.ScaleTransition;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+
+public class MenuController {
+
+    // @FXML: JavaFX injects the node whose fx:id matches the field name (from FXML)
+    @FXML private Button easyBtn, mediumBtn, hardBtn, startBtn;
+    @FXML private Label  diffDescLabel; // Shows a description of the selected difficulty
+
+    // Tracks the currently selected difficulty; defaults to EASY
+    private Difficulty selectedDifficulty = Difficulty.EASY;
+
+    // initialize(): called automatically by JavaFX once all @FXML fields are injected.
+    // It is safe to access FXML nodes here (they are ready).
+    @FXML
+    public void initialize() {
+        selectDifficulty(Difficulty.EASY); // Pre-select EASY on load
+
+        // Staggered entrance animations (each button appears slightly later)
+        animateEntrance(easyBtn,   0);
+        animateEntrance(mediumBtn, 80);
+        animateEntrance(hardBtn,   160);
+        animateEntrance(startBtn,  260);
+    }
+
+    // These are bound to FXML button onAction="#handleEasy" etc.
+    @FXML private void handleEasy()   { selectDifficulty(Difficulty.EASY);   }
+    @FXML private void handleMedium() { selectDifficulty(Difficulty.MEDIUM); }
+    @FXML private void handleHard()   { selectDifficulty(Difficulty.HARD);   }
+
+    // selectDifficulty: removes CSS selection classes from all buttons,
+    // then adds the correct one to the chosen button (visual "active" pill).
+    // Also updates the description label with a fade transition.
+    private void selectDifficulty(Difficulty d) {
+        selectedDifficulty = d;
+        // Clear all selected-style classes first
+        easyBtn.getStyleClass()  .removeAll("pill-selected-easy", "pill-selected-medium", "pill-selected-hard");
+        mediumBtn.getStyleClass().removeAll("pill-selected-easy", "pill-selected-medium", "pill-selected-hard");
+        hardBtn.getStyleClass()  .removeAll("pill-selected-easy", "pill-selected-medium", "pill-selected-hard");
+        // Apply the highlight to the selected button
+        switch (d) {
+            case EASY   -> easyBtn.getStyleClass().add("pill-selected-easy");
+            case MEDIUM -> mediumBtn.getStyleClass().add("pill-selected-medium");
+            case HARD   -> hardBtn.getStyleClass().add("pill-selected-hard");
+        }
+        // Fade the description label in with updated text
+        if (diffDescLabel != null) {
+            FadeTransition ft = new FadeTransition(Duration.millis(180), diffDescLabel);
+            ft.setFromValue(0.0); ft.setToValue(1.0);
+            diffDescLabel.setText(switch (d) {
+                case EASY   -> "High-school words -- great to warm up!";
+                case MEDIUM -> "College-level vocabulary -- a step up!";
+                case HARD   -> "Advanced English + countdown timer penalty!";
+            });
+            ft.play();
+        }
+    }
+
+    // handleStart: loads game-view.fxml, passes difficulty to GameController,
+    // then cross-fades from the menu scene to the game scene.
+    @FXML
+    private void handleStart() {
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/fr/quentincillierre/hangman/application/game-view.fxml"));
+            Parent root = loader.load();
+
+            // Get the controller BEFORE showing the scene so we can configure it
+            GameController gc = loader.getController();
+            gc.setDifficulty(selectedDifficulty); // Pass difficulty across to GameController
+
+            Scene scene = new Scene(root, 800, 800);
+            // Wire physical keyboard to GameController
+            scene.setOnKeyTyped(e -> gc.handleKeyboardInput(e.getCharacter()));
+
+            Stage stage = (Stage) startBtn.getScene().getWindow();
+            // Fade out the menu, swap the scene, then fade in the game
+            FadeTransition out = new FadeTransition(Duration.millis(220), startBtn.getScene().getRoot());
+            out.setFromValue(1.0); out.setToValue(0.0);
+            out.setOnFinished(e -> {
+                stage.setScene(scene);
+                FadeTransition in = new FadeTransition(Duration.millis(320), root);
+                in.setFromValue(0.0); in.setToValue(1.0);
+                in.play();
+            });
+            out.play();
+        } catch (Exception ex) { ex.printStackTrace(); }
+    }
+
+    // animateEntrance: makes each node fade + scale in from 88% invisible.
+    // delayMs staggers the buttons so they appear one after another on load.
+    private void animateEntrance(javafx.scene.Node node, double delayMs) {
+        if (node == null) return;
+        node.setOpacity(0);
+        node.setScaleX(0.88); node.setScaleY(0.88);
+        ScaleTransition st = new ScaleTransition(Duration.millis(380), node);
+        st.setDelay(Duration.millis(delayMs));
+        st.setFromX(0.88); st.setToX(1.0);
+        st.setFromY(0.88); st.setToY(1.0);
+        FadeTransition ft = new FadeTransition(Duration.millis(380), node);
+        ft.setDelay(Duration.millis(delayMs));
+        ft.setFromValue(0.0); ft.setToValue(1.0);
+        st.play(); ft.play();
+    }
+}
+
+
+================================================================================
+ FILE 6 OF 7 -- controller/GameController.java  (core logic only)
+ PURPOSE: The main game controller. Wires HangmanModel (game state) to the UI.
+          Handles letter input, UI refresh after every guess, win/lose detection,
+          the Hard-mode countdown timer, and navigation back to the menu.
+          Animation/visual effects code has been omitted for brevity.
+================================================================================
+
+public class GameController {
+
+    // @FXML fields are injected from game-view.fxml at load time (matched by fx:id)
+    @FXML private HBox      wordContainer;    // Row of letter-slot VBoxes (blank/revealed)
+    @FXML private Label     wrongCountLabel;  // Shows "X / 10" mistake count
+    @FXML private Canvas    hangmanCanvas;    // HangmanRenderer draws here
+    @FXML private GridPane  keyboardGrid;     // On-screen A-Z keyboard
+    @FXML private Button    newGameBtn;       // "Play Again" button
+    @FXML private Label     hintLabel;        // Clue text (always visible)
+    @FXML private Label     difficultyBadge;  // BEGINNER / STUDENT / EXPERT badge
+    @FXML private StackPane hangmanCard;      // Canvas wrapper (used for shake animation)
+    @FXML private Pane      animationLayer;   // Transparent layer for flying-letter effects
+    @FXML private VBox      timerBox;         // Timer container (HARD only)
+    @FXML private Label     timerLabel;       // "1:45" countdown display
+    @FXML private StackPane gameOverOverlay;  // Win/Lose card (hidden until game ends)
+    @FXML private Label     overlayIcon, overlayTitle, overlayMessage, overlayWordLabel;
+    @FXML private HBox      overlayWordRow;   // "The word was: ___" (shown on loss only)
+
+    // --- State fields ---
+    private Difficulty difficulty       = Difficulty.EASY;
+    private HangmanModel model;                             // Active game state object
+    private final Map<Character, Button> keyboardButtons = new HashMap<>(); // Letter -> Button
+    private int     previousWrongs      = 0;     // Detects new wrong guesses in refreshUI()
+    private int     previousGuessedSize = 0;     // Detects new correct guesses
+    private boolean gameOverProcessed   = false; // Prevents win/lose events firing twice
+    private boolean gameStarted         = false; // Prevents double-start
+
+    // --- Hard mode timer ---
+    private Timeline hardTimer    = null;
+    private int      timerSeconds = 120;         // 2-minute countdown for HARD mode
+    private long     lastGuessMillis   = 0;      // Timestamp of most recent guess
+    private long     lastPenaltyMillis = 0;      // Timestamp of most recent inactivity penalty
+
+
+    // ====================================================================
+    //  LIFECYCLE
+    // ====================================================================
+
+    // initialize(): called by JavaFX immediately after @FXML injection.
+    // Does NOT start the game -- defers to setDifficulty() from MenuController.
+    // Platform.runLater() fires AFTER setDifficulty() and is the fallback
+    // for when the game is launched directly (no MenuController call).
+    @FXML
+    public void initialize() {
+        hideOverlay();
+        Platform.runLater(this::startIfNeeded);
+    }
+
+    // setDifficulty(): called by MenuController before the scene is shown.
+    // This is the normal start path -- sets difficulty and begins the game.
+    public void setDifficulty(Difficulty difficulty) {
+        this.difficulty = difficulty;
+        gameStarted = true;
+        resetGame();
+    }
+
+    // startIfNeeded(): backup start -- only runs if setDifficulty() was never called
+    private void startIfNeeded() {
+        if (!gameStarted) { gameStarted = true; resetGame(); }
+    }
+
+
+    // ====================================================================
+    //  RESET / NEW GAME
+    // ====================================================================
+
+    // resetGame(): completely resets all state for a fresh round.
+    // Picks a new word, clears flags, rebuilds the keyboard, and redraws the UI.
+    private void resetGame() {
+        WordRepository repo = new WordRepository();
+        WordRepository.HangmanWord hw = repo.getRandomWord(difficulty); // Pick word for difficulty
+        this.model = new HangmanModel(hw.getWord(), hw.getHint());       // Fresh game state
+
+        this.previousWrongs      = 0;
+        this.previousGuessedSize = 0;
+        this.gameOverProcessed   = false;
+        hideOverlay();
+        if (animationLayer != null) animationLayer.getChildren().clear(); // Clear any fly-letters
+
+        updateDifficultyBadge(); // Set the EASY/MEDIUM/HARD badge text and colour
+        generateKeyboard();      // Build 26 A-Z buttons in the keyboardGrid
+        refreshUI();             // Draw empty gallows and blank word slots
+
+        // Start the countdown timer only for HARD difficulty
+        stopHardTimer();
+        if (difficulty == Difficulty.HARD) {
+            timerSeconds      = 120;
+            lastGuessMillis   = System.currentTimeMillis();
+            lastPenaltyMillis = System.currentTimeMillis();
+            showTimerBox(true);
+            updateTimerLabel();
+            startHardTimer();
+        } else {
+            showTimerBox(false); // Timer hidden for EASY and MEDIUM
+        }
+    }
+
+    // updateDifficultyBadge(): sets the badge label text and CSS class
+    private void updateDifficultyBadge() {
+        if (difficultyBadge == null) return;
+        switch (difficulty) {
+            case EASY   -> { difficultyBadge.setText("BEGINNER");
+                             difficultyBadge.getStyleClass().setAll("difficulty-badge", "badge-easy");   }
+            case MEDIUM -> { difficultyBadge.setText("STUDENT");
+                             difficultyBadge.getStyleClass().setAll("difficulty-badge", "badge-medium"); }
+            case HARD   -> { difficultyBadge.setText("EXPERT");
+                             difficultyBadge.getStyleClass().setAll("difficulty-badge", "badge-hard");   }
+        }
+    }
+
+
+    // ====================================================================
+    //  UI REFRESH
+    // ====================================================================
+
+    // refreshUI(): redraws the entire game UI after every letter guess.
+    // Called from handleKeyboardInput() and resetGame().
+    private void refreshUI() {
+        // 1. Update the "X / 10" wrong-guess counter
+        if (wrongCountLabel != null)
+            wrongCountLabel.setText("%d / 10".formatted(model.getCurrentWrongs()));
+
+        // 2. Show the hint label
+        if (hintLabel != null)
+            hintLabel.setText("Hint: " + model.getHint());
+
+        // 3. Rebuild the word display -- one VBox slot per letter
+        wordContainer.getChildren().clear();
+        String  word     = model.getWordToGuess();
+        boolean gameOver = model.isLose() || model.isWin();
+
+        for (int i = 0; i < word.length(); i++) {
+            char c = word.charAt(i);
+
+            VBox slot = new VBox();
+            slot.getStyleClass().add("letter-slot");
+
+            Label charLabel = new Label();
+            charLabel.getStyleClass().add("letter-char");
+
+            if (model.getGuessedLetter().contains(c))
+                charLabel.setText(String.valueOf(c));  // Correctly guessed -- reveal letter
+            else if (gameOver)
+                charLabel.setText(String.valueOf(c));  // Game over -- reveal all remaining letters
+            else
+                charLabel.setText("");                 // Not guessed yet -- show blank
+
+            // Underline colour: blue for guessed, pink for missed on game over
+            Region underline = new Region();
+            underline.getStyleClass().add("letter-underline");
+            if (model.getGuessedLetter().contains(c))
+                underline.setStyle("-fx-background-color: #5bb5e0;");
+            else if (gameOver)
+                underline.setStyle("-fx-background-color: #e879a0;");
+
+            slot.getChildren().addAll(charLabel, underline);
+            wordContainer.getChildren().add(slot);
+        }
+
+        // 4. Redraw the hangman -- stage equals number of wrong guesses (0-10)
+        if (hangmanCanvas != null)
+            HangmanRenderer.draw(hangmanCanvas, model.getCurrentWrongs());
+
+        // 5. Disable keyboard once the game is over (no more input)
+        keyboardGrid.setDisable(gameOver);
+
+        // 6. Trigger win/lose overlay once (gameOverProcessed prevents repeat triggers)
+        if (gameOver && !gameOverProcessed) {
+            gameOverProcessed = true;
+            if (model.isWin()) showOverlay(true);   // Show victory overlay
+            else               showOverlay(false);  // Show defeat overlay
+        }
+
+        updateKeyboardStyles(); // Colour used keys green/red
+    }
+
+
+    // ====================================================================
+    //  KEYBOARD INPUT
+    // ====================================================================
+
+    // handleKeyboardInput(): entry point for both on-screen button clicks
+    // and physical keyboard key presses. Ignores already-guessed letters.
+    public void handleKeyboardInput(String character) {
+        if (model.isWin() || model.isLose()) return; // Ignore input after game ends
+        if (character != null && character.length() == 1) {
+            char letter = Character.toUpperCase(character.charAt(0));
+            if ('A' <= letter && letter <= 'Z') {
+                if (model.getGuessedLetter().contains(letter)) return; // Already tried
+                model.tryLetter(letter);         // Update game state in the model
+                lastGuessMillis   = System.currentTimeMillis(); // Reset inactivity timer
+                lastPenaltyMillis = System.currentTimeMillis();
+                refreshUI(); // Redraw everything to reflect the new guess
+            }
+        }
+    }
+
+    // generateKeyboard(): creates 26 A-Z buttons in a 2-row GridPane (13 columns).
+    // Each button fires handleKeyboardInput when clicked.
+    private void generateKeyboard() {
+        keyboardGrid.getChildren().clear();
+        keyboardButtons.clear();
+        for (char c = 'A'; c <= 'Z'; c++) {
+            Button btn = new Button(String.valueOf(c));
+            btn.setPrefSize(50, 50);
+            btn.getStyleClass().add("key-btn");
+            final String cs = String.valueOf(c);
+            btn.setOnAction(e -> handleKeyboardInput(cs)); // Lambda: click calls input handler
+            int idx = c - 65;                              // A=0, B=1 ... Z=25
+            keyboardGrid.add(btn, idx % 13, idx / 13);    // Place in a 13-wide, 2-tall grid
+            keyboardButtons.put(c, btn);                   // Store for style updates
+        }
+    }
+
+    // updateKeyboardStyles(): greys/colours each used key button
+    private void updateKeyboardStyles() {
+        for (char c = 'A'; c <= 'Z'; c++) {
+            Button btn = keyboardButtons.get(c);
+            if (btn == null) continue;
+            btn.getStyleClass().removeAll("used-correct", "used-wrong");
+            if (model.getGuessedLetter().contains(c)) {
+                btn.setDisable(true);
+                // Green if letter is in the word; red if it is not
+                btn.getStyleClass().add(
+                    model.getWordToGuess().contains(String.valueOf(c)) ? "used-correct" : "used-wrong");
+            } else {
+                btn.setDisable(model.isWin() || model.isLose()); // Lock all keys when game over
+            }
+        }
+    }
+
+
+    // ====================================================================
+    //  NAVIGATION
+    // ====================================================================
+
+    // handleNewGame(): "Play Again" -- resets the game within the same scene
+    @FXML
+    private void handleNewGame() {
+        stopHardTimer();
+        resetGame();
+    }
+
+    // handleBackToMenu(): "Menu" -- cross-fades back to the main menu scene
+    @FXML
+    private void handleBackToMenu() {
+        stopHardTimer();
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/fr/quentincillierre/hangman/application/menu-view.fxml"));
+            Parent root = loader.load();
+            Scene  scene = new Scene(root, 800, 800);
+            Stage  stage = (Stage) newGameBtn.getScene().getWindow();
+            FadeTransition out = new FadeTransition(Duration.millis(210), newGameBtn.getScene().getRoot());
+            out.setFromValue(1.0); out.setToValue(0.0);
+            out.setOnFinished(e -> {
+                stage.setScene(scene);                              // Swap to menu scene
+                FadeTransition in = new FadeTransition(Duration.millis(290), root);
+                in.setFromValue(0.0); in.setToValue(1.0); in.play(); // Fade in menu
+            });
+            out.play();
+        } catch (Exception ex) { ex.printStackTrace(); }
+    }
+
+
+    // ====================================================================
+    //  HARD MODE COUNTDOWN TIMER
+    // ====================================================================
+
+    // startHardTimer(): begins a 1-second repeating JavaFX Timeline
+    private void startHardTimer() {
+        hardTimer = new Timeline(new KeyFrame(Duration.seconds(1), e -> onTimerTick()));
+        hardTimer.setCycleCount(Timeline.INDEFINITE); // Repeats forever until stopped
+        hardTimer.play();
+    }
+
+    private void stopHardTimer() {
+        if (hardTimer != null) { hardTimer.stop(); hardTimer = null; }
+    }
+
+    // onTimerTick(): runs every second during HARD mode.
+    // Applies -5 second inactivity penalty (no guess for 2+ seconds).
+    // Forces a loss when the countdown hits 0.
+    private void onTimerTick() {
+        if (model == null || model.isWin() || model.isLose()) { stopHardTimer(); return; }
+
+        long now = System.currentTimeMillis();
+        // Inactivity penalty: subtract 5 seconds every 2 seconds without a guess
+        if (now - lastGuessMillis >= 2000 && now - lastPenaltyMillis >= 2000) {
+            timerSeconds      = Math.max(0, timerSeconds - 5);
+            lastPenaltyMillis = now;
+        }
+        timerSeconds = Math.max(0, timerSeconds - 1); // Normal 1-second decrement
+        updateTimerLabel();
+
+        if (timerSeconds <= 0) { stopHardTimer(); forceTimerLoss(); } // Time is up
+    }
+
+    // updateTimerLabel(): formats seconds as "M:SS" and adds red-pulse style when <= 30s
+    private void updateTimerLabel() {
+        if (timerLabel == null) return;
+        timerLabel.setText(String.format("%d:%02d", timerSeconds / 60, timerSeconds % 60));
+        if (timerSeconds <= 30) timerLabel.getStyleClass().add("timer-label-warning");
+        else                    timerLabel.getStyleClass().remove("timer-label-warning");
+    }
+
+    // forceTimerLoss(): time ran out. Injects enough wrong guesses to reach 10 (isLose=true),
+    // draws the full gallows, and triggers the defeat overlay.
+    private void forceTimerLoss() {
+        String word = model.getWordToGuess();
+        for (char c = 'A'; c <= 'Z' && !model.isLose(); c++)
+            if (!word.contains(String.valueOf(c)) && !model.getGuessedLetter().contains(c))
+                model.tryLetter(c); // Fill up wrong guesses until the model reports a loss
+        keyboardGrid.setDisable(true);
+        gameOverProcessed = true;
+        if (hangmanCanvas != null) HangmanRenderer.draw(hangmanCanvas, model.getCurrentWrongs());
+        showOverlay(false); // Show defeat overlay
+    }
+
+    private void showTimerBox(boolean show) {
+        if (timerBox == null) return;
+        timerBox.setVisible(show);
+        timerBox.setManaged(show); // managed=false removes from layout flow when hidden
+    }
+}
+
+
+================================================================================
+ FILE 7 OF 7 -- controller/HangmanRenderer.java  (structure overview)
+ PURPOSE: Draws the gallows and the figure directly onto a JavaFX Canvas.
+          Pure drawing code -- no game logic. Uses GraphicsContext which
+          gives access to fill, stroke, gradient, and shadow APIs.
+          Replaces the old approach of loading PNG image files.
+================================================================================
+
+public class HangmanRenderer {
+
+    // Canvas dimensions (matches the <Canvas> in game-view.fxml)
+    private static final double W = 300, H = 260;
+
+    // Gallows anchor points
+    private static final double BASE_Y = 238; // Y position of the wooden base
+    private static final double POLE_X = 72;  // X position of the vertical pole
+    private static final double BEAM_Y = 22;  // Y position of the horizontal beam
+    private static final double ROPE_X = 200; // X position where the rope hangs
+
+    // Figure anchor points -- defines body proportions
+    private static final double HEAD_CX = ROPE_X, HEAD_CY = 86, HEAD_R = 20; // Head centre + radius
+    private static final double NECK_TOP = HEAD_CY + HEAD_R, NECK_BOT = NECK_TOP + 7;
+    private static final double TORSO_W  = 17, TORSO_H = 42;
+    private static final double TORSO_TOP = NECK_BOT, TORSO_BOT = TORSO_TOP + TORSO_H;
+    // Arms
+    private static final double L_ARM_X = HEAD_CX - 35, L_ARM_Y = TORSO_TOP + 20;
+    private static final double R_ARM_X = HEAD_CX + 35, R_ARM_Y = TORSO_TOP + 20;
+    // Legs (knee then foot for each side)
+    private static final double L_KNEE_X = HEAD_CX - 13, L_KNEE_Y = TORSO_BOT + 24;
+    private static final double R_KNEE_X = HEAD_CX + 13, R_KNEE_Y = TORSO_BOT + 24;
+    private static final double L_FOOT_X = HEAD_CX - 20, L_FOOT_Y = TORSO_BOT + 46;
+    private static final double R_FOOT_X = HEAD_CX + 20, R_FOOT_Y = TORSO_BOT + 46;
+
+    // --- draw(): the only public method ---
+    // Called by GameController.refreshUI() every time the wrong count changes.
+    // stage = model.getCurrentWrongs() (0 to 10).
+    // Each stage reveals one more part of the gallows or body.
+    public static void draw(Canvas canvas, int stage) {
+        GraphicsContext gc = canvas.getGraphicsContext2D();
+        gc.clearRect(0, 0, W, H); // Wipe the canvas clean before redrawing
+        boolean dead = (stage >= 10); // Dead state: X eyes, grimace, desaturated colours
+
+        // Gallows parts (revealed one by one as stage increases)
+        if (stage >= 1) drawBase(gc);         // Wooden base plank
+        if (stage >= 2) drawPole(gc);         // Vertical pole
+        if (stage >= 3) drawBeam(gc);         // Horizontal beam + diagonal brace
+        if (stage >= 4) drawRope(gc, stage >= 5); // Rope + knot wraps
+
+        // Body parts -- drawn back-to-front so head overlaps neck/torso correctly
+        if (stage >= 9)  drawLegs(gc, dead, stage); // Legs and shoes
+        if (stage >= 6)  drawTorso(gc, dead);        // Blue shirt body
+        if (stage >= 7)  drawLeftArm(gc, dead);      // Left sleeve + forearm + hand
+        if (stage >= 8)  drawRightArm(gc, dead);     // Right sleeve + forearm + hand
+        if (stage >= 5)  drawHead(gc, dead);          // Head with face (alive or dead)
+    }
+
+    // --- Each private draw method uses GraphicsContext (gc) ---
+    //
+    // gc.setFill()         -- sets the colour/gradient used for filled shapes
+    // gc.setStroke()       -- sets the colour/gradient used for lines/outlines
+    // gc.setLineWidth()    -- thickness of stroked lines
+    // gc.setEffect()       -- applies effects like DropShadow before drawing
+    // gc.fillRoundRect()   -- filled rectangle with rounded corners
+    // gc.fillOval()        -- filled ellipse / circle
+    // gc.strokeLine()      -- draws a line
+    // gc.beginPath() / gc.moveTo() / gc.bezierCurveTo() / gc.closePath() / gc.fill()
+    //                      -- custom polygon/curve shapes
+    // gc.save() / gc.restore() -- save and restore the graphics state (like a stack)
+    //
+    // LinearGradient / RadialGradient -- colour transitions used for 3D shading effect
+    // DropShadow               -- soft shadow behind shapes for depth
+    // Color.deriveColor()      -- shifts a colour's hue/saturation/brightness/alpha
+    // Color.desaturate()       -- removes colour (used for dead/greyed-out body parts)
+
+    // GALLOWS DRAWING (simplified descriptions):
+    //   drawBase()  -- dark slate rounded rectangle; top shine line for depth
+    //   drawPole()  -- vertical pole with horizontal gradient (dark-mid-light-mid)
+    //   drawBeam()  -- horizontal beam with vertical gradient + diagonal brace stroke
+    //   drawRope()  -- straight line from beam to head; 4 oval knot-wrap strokes
+
+    // FIGURE DRAWING (simplified descriptions):
+    //   drawHead()  -- radial-gradient oval; neck rect; calls drawFace()
+    //   drawFace()  -- alive: white oval + iris + pupil + shine + calm mouth arc
+    //                  dead:  red X strokes for eyes + grimace arc
+    //   drawTorso() -- trapezoid path with blue shirt gradient + v-collar notch
+    //   drawLeftArm/drawRightArm() -- sleeve stroke + skin forearm + elbow dot + oval hand
+    //   drawLegs()  -- calls drawOneLeg() for left (stage>=9) and right (stage>=10)
+    //   drawOneLeg() -- thigh stroke + knee dot + shin stroke + shoe polygon + shoe shine
+
+    // DEAD STATE changes:
+    //   All skin colours -> desaturated grey-pink (DSK / DSKD constants)
+    //   Shirt colour     -> desaturated + darker
+    //   Trouser colour   -> slightly lighter
+    //   Face             -> X eyes (red strokes) + grimace (downward arc)
+
+    // WHY CANVAS INSTEAD OF PNG IMAGES?
+    //   - Draws at any resolution without pixelation
+    //   - Gradients, shadows, and colours defined in code
+    //   - No external image files to maintain for each stage
+    //   - Easy to change colours or proportions in one place
+}
+
+
+================================================================================
+ WORD FILE FORMAT -- words_with_hints.txt (sample)
+ PURPOSE: Plain-text word database. One word per line.
+          Lines beginning with '#' are comment headers (ignored by parser).
+================================================================================
+
+# Format: WORD;DIFFICULTY;Full hint text
+
+ANIMAL;EASY;A living creature that breathes, moves, and eats
+BRIDGE;EASY;A structure built to cross over water or a gap
+CASTLE;EASY;A large stone building where kings and queens used to live
+DOCTOR;EASY;A person trained to treat sick or injured people
+GUITAR;EASY;A popular stringed musical instrument with six strings
+
+CATALYST;MEDIUM;A substance or event that triggers a rapid process or change
+LABYRINTH;MEDIUM;A complex network of paths where it is easy to get lost
+PERSEVERE;MEDIUM;To continue in spite of difficulty or discouragement
+
+EPHEMERAL;HARD;Lasting for a very short time; transient and fleeting
+SOLILOQUY;HARD;An act of speaking one's thoughts aloud when alone on stage
+LUGUBRIOUS;HARD;Looking or sounding sad and dismal in an exaggerated way
+
+
+================================================================================
+ KEY CONCEPTS SUMMARY (for verbal defence)
+================================================================================
+
+  MVC PATTERN
+    Model       -- HangmanModel + WordRepository + Difficulty
+                   Pure Java, zero JavaFX imports.
+                   Holds all game state; controller reads from it.
+    View        -- FXML files + CSS.
+                   Declares layout and styles; contains no business logic.
+    Controller  -- GameController + MenuController.
+                   Reads from Model, updates View.
+
+  CORE JAVA CONCEPTS
+    enum            Difficulty -- type-safe constants; switch expressions work on it
+    Set (LinkedHashSet)  guessedLetter -- O(1) contains(); preserves insertion order
+    EnumMap         WordRepository.pool -- efficient Map when keys are enum values
+    volatile        pool field -- ensures visibility of write across threads immediately
+    synchronized    getPool() LOCK block -- mutual exclusion for safe lazy-loading
+    Lambda          e -> handleKeyboardInput(cs) -- concise event handler syntax
+    Switch expr     switch (d) { case EASY -> ...; } -- Java 14+ pattern
+    try-with-resources  BufferedReader -- auto-closes the stream after reading
+
+  JAVAFX CONCEPTS
+    @FXML           Field/method injection from FXML by matching fx:id attribute
+    FXMLLoader      Parses XML, instantiates nodes, wires to controller
+    initialize()    Called automatically after all @FXML fields are ready
+    Canvas          Low-level drawing surface; no layout managed by JavaFX
+    GraphicsContext 2D drawing API for Canvas (fill, stroke, gradient, path)
+    Timeline        Repeating animation timer (used for Hard mode countdown)
+    Platform.runLater()  Queues code to run on the JavaFX Application Thread
+    FadeTransition  Built-in opacity animation between two values
+    ScaleTransition Built-in scale (zoom) animation between two values
+
+  DESIGN DECISIONS
+    Canvas vs PNG
+        Canvas lets HangmanRenderer draw with gradients and shadows at any
+        size. PNGs are fixed resolution and require one file per stage (11).
+
+    LinkedHashSet for guessedLetter
+        contains() is O(1) (called every refreshUI() for every letter slot).
+        Insertion order is preserved for potential future display needs.
+
+    Lazy word pool with double-checked locking
+        Reading the file once on first use avoids startup cost.
+        The lock prevents two threads from loading the file simultaneously.
+
+    gameOverProcessed flag
+        refreshUI() is called on every guess. Without this flag the
+        win/lose overlay and sounds would fire repeatedly.
+
+    setDifficulty() before scene is shown
+        MenuController calls gc.setDifficulty() right after loader.load()
+        but before the scene is set on the Stage. This guarantees the game
+        is fully initialised before the player sees it.
+
+================================================================================
+ END OF DOCUMENT
+================================================================================

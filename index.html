@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HangMan</title>
+  <meta name="description" content="A classic Hangman word-guessing game. Guess the hidden word letter by letter before the hangman is complete!" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-particles" id="bgParticles"></div>
+
+  <main class="game-wrapper">
+    <header class="game-header">
+      <h1 class="game-title">HANG<span class="accent">MAN</span></h1>
+      <div class="wrong-counter">
+        <span class="wrong-label">Mistakes</span>
+        <span class="wrong-number" id="wrongCount">0 / 10</span>
+      </div>
+    </header>
+
+    <!-- Result banner (hidden until win/lose) -->
+    <div class="result-banner" id="resultBanner" aria-live="polite"></div>
+
+    <!-- Hangman SVG drawing -->
+    <section class="hangman-section" aria-label="Hangman figure">
+      <svg id="hangmanSvg" viewBox="0 0 260 320" xmlns="http://www.w3.org/2000/svg">
+        <!-- Gallows -->
+        <line class="gallows" x1="20" y1="310" x2="240" y2="310" /> <!-- base -->
+        <line class="gallows" x1="80" y1="310" x2="80" y2="20" />   <!-- pole -->
+        <line class="gallows" x1="80" y1="20" x2="180" y2="20" />   <!-- top beam -->
+        <line class="gallows" x1="180" y1="20" x2="180" y2="60" />  <!-- rope -->
+
+        <!-- Body parts (shown progressively) -->
+        <circle id="part-head"   class="body-part" cx="180" cy="80" r="20" />        <!-- wrong 1 -->
+        <line   id="part-body"   class="body-part" x1="180" y1="100" x2="180" y2="180" /> <!-- wrong 2 -->
+        <line   id="part-larm"   class="body-part" x1="180" y1="120" x2="150" y2="155" /> <!-- wrong 3 -->
+        <line   id="part-rarm"   class="body-part" x1="180" y1="120" x2="210" y2="155" /> <!-- wrong 4 -->
+        <line   id="part-lleg"   class="body-part" x1="180" y1="180" x2="150" y2="230" /> <!-- wrong 5 -->
+        <line   id="part-rleg"   class="body-part" x1="180" y1="180" x2="210" y2="230" /> <!-- wrong 6 -->
+        <line   id="part-lfoot"  class="body-part" x1="150" y1="230" x2="135" y2="215" /> <!-- wrong 7 -->
+        <line   id="part-rfoot"  class="body-part" x1="210" y1="230" x2="225" y2="215" /> <!-- wrong 8 -->
+        <line   id="part-lhand"  class="body-part" x1="150" y1="155" x2="135" y2="140" /> <!-- wrong 9 -->
+        <line   id="part-rhand"  class="body-part" x1="210" y1="155" x2="225" y2="140" /> <!-- wrong 10 -->
+      </svg>
+    </section>
+
+    <!-- Word display -->
+    <section class="word-section" aria-label="Word to guess">
+      <div class="word-display" id="wordDisplay"></div>
+    </section>
+
+    <!-- Guessed wrong letters -->
+    <div class="wrong-letters-row" id="wrongLetters" aria-label="Wrong guesses"></div>
+
+    <!-- Keyboard -->
+    <section class="keyboard-section" aria-label="Letter keyboard">
+      <div class="keyboard-grid" id="keyboardGrid"></div>
+    </section>
+
+    <!-- New Game button -->
+    <button class="new-game-btn" id="newGameBtn" aria-label="Start a new game">New Game</button>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
